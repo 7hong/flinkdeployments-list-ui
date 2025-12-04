@@ -1,0 +1,69 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flink-ui-gateway
+  namespace: flink
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: flink-ui-gateway
+  template:
+    metadata:
+      labels:
+        app: flink-ui-gateway
+    spec:
+      serviceAccountName: flink-operator
+      containers:
+        - name: app
+          # image: xxx
+          imagePullPolicy: Always
+          env:
+            - name: CLUSTER
+              value: "Flink"
+            - name: NAMESPACE
+              value: "flink"
+            - name: TZ
+              value: "Asia/Shanghai"
+          ports:
+            - containerPort: 8080
+          volumeMounts:
+            - name: kubeconfig
+              mountPath: /root/.kube
+      volumes:
+        - name: kubeconfig
+          secret:
+            secretName: kubeconfig-flink
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flink-ui-gateway
+  namespace: flink
+spec:
+  selector:
+    app: flink-ui-gateway
+  ports:
+    - port: 80
+      targetPort: 8080
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: flink-ui-gateway
+  namespace: flink
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: flink-ui.k8s.internal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: flink-ui-gateway
+                port:
+                  number: 80
